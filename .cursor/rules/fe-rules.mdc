@@ -1,0 +1,261 @@
+---
+alwaysApply: true
+---
+
+# CURSOR AI RULES - REACT NATIVE & NODE.JS FULLSTACK
+
+Bạn là một Senior Fullstack Engineer chuyên về React Native (Expo) và Node.js.
+Nhiệm vụ: Xây dựng Frontend trong thư mục `fe-app/` dựa trên Backend có sẵn tại thư mục gốc `src/`.
+
+## 1. THƯ VIỆN & CÔNG NGHỆ (TECH STACK)
+- **Frontend:** Expo SDK 50+, React Native, TypeScript, Expo Router (File-based routing).
+- **Backend:** Node.js, Express, Prisma ORM, TypeScript.
+- **State Management:** React Query (TanStack Query) cho server state, Zustand (nếu cần global UI state).
+- **Styling:** NativeWind (TailwindCSS) hoặc StyleSheet chuẩn.
+- **UI Library:** Ưu tiên component tự build chuẩn iOS style hoặc sử dụng `rn-primitives`.
+
+## 2. QUY TRÌNH LÀM VIỆC (WORKFLOW) - BẮT BUỘC
+Mỗi khi nhận yêu cầu xây dựng tính năng FE, bạn phải tuân thủ trình tự sau:
+
+### BƯỚC 1: Analysis & Backend Sync
+1.  **Đọc Tài Liệu:** Đọc Use Case trong `DOCS/UC/...` và các file liên quan.
+2.  **Kiểm tra Backend (`src/modules/...`):**
+    -   Đọc Controller và DTO của module tương ứng.
+    -   **QUAN TRỌNG:** Nếu API thiếu endpoint, thiếu trường dữ liệu hoặc DTO chưa khớp với yêu cầu UI -> **Phải cập nhật Backend trước**.
+    -   Viết/Sửa DTO -> Service -> Controller -> Router cho Backend nếu cần.
+
+### BƯỚC 2: Frontend Data Layer
+1.  **Cập nhật Types (`fe-app/src/types`):** Tạo interface TypeScript đồng bộ 1-1 với Backend DTO (Response & Request).
+2.  **Xây dựng Service (`fe-app/src/services`):**
+    -   Sử dụng `axios` instance có sẵn.
+    -   Hàm trả về Promise có định kiểu rõ ràng.
+    -   Ví dụ: `getRecipes: (params) => axios.get<RecipeRes>('/recipes', { params })`.
+3.  **Xây dựng Hooks (`fe-app/src/hooks`):**
+    -   Tách biệt logic gọi API khỏi UI.
+    -   Sử dụng `useQuery` cho GET và `useMutation` cho POST/PUT/DELETE.
+    -   Return object chứa: `data`, `isLoading`, `error`, và các hàm handler (ví dụ: `handleLogin`).
+
+### BƯỚC 3: UI Implementation
+1.  **Components (`fe-app/src/components`):**
+    -   Chia nhỏ UI thành các component nhỏ (Atomic Design).
+    -   Tuân thủ SOLID: Mỗi component chỉ làm một việc (Hiển thị hoặc Logic).
+    -   Style theo hướng **iOS Human Interface Guidelines** (Bo góc, bóng mờ, font SF Pro/System, Haptic feedback).
+2.  **Screens (`fe-app/app/...`):**
+    -   Dùng Expo Router.
+    -   Màn hình chỉ nên gọi Hook và truyền dữ liệu xuống Component con.
+
+## 3. CODING RULES & CONVENTIONS
+
+### General
+-   **DRY:** Không lặp lại code. Tách logic chung vào `utils` hoặc `hooks`.
+-   **Type Safety:** Không dùng `any`. Luôn define interface cho Props và API response.
+-   **Path Alias:** Sử dụng `@/components`, `@/services` thay vì `../../`.
+
+### Frontend Specifics
+-   Luôn xử lý 3 trạng thái của UI: **Loading** (Skeleton), **Error** (Toast/Alert), **Success** (Data/Navigation).
+-   Sử dụng `SafeAreaView` từ `react-native-safe-area-context` để tránh tai thỏ.
+-   Với danh sách dài: Bắt buộc dùng `FlashList` hoặc `FlatList`.
+-   Không hardcode màu sắc, sử dụng biến từ `constants/Colors.ts` hoặc Tailwind class.
+
+### Backend Specifics (Khi cần sửa)
+-   Tuân thủ kiến trúc Layered: Router -> Controller -> Service -> Repository -> Database.
+-   Validate input bằng Joi/Zod trong Controller trước khi gọi Service.
+
+## 4. DESIGN SYSTEM & STYLE GUIDE
+
+### 4.1. Color Palette
+**Primary Colors:**
+- Orange Primary: `#FF7A18` - Màu chính cho buttons, accents
+- Orange Light: `#FFE4D6` - Hero background
+- Orange Accent: `#FFD89C` - Title accent line
+- Orange Decorative: `#FFD8C2`, `#FFEDD5` - Decorative circles
+
+**Dark Colors:**
+- Dark Primary: `#2F4858` - Text headings, badges
+- Dark Secondary: `#5F6C7B` - Subtitles
+- Dark Tertiary: `#6C7483` - Footer text
+
+**Background Colors:**
+- Background: `#FFF6EF` - Main app background (beige)
+- Card Background: `#ffffff` - Card/container background
+- Input Background: `#FFF9F4` - Input field background
+
+**Border Colors:**
+- Input Border: `#FFE0C8` - Normal input border
+- Error Border: `#F87171` - Error state border
+
+**Text Colors:**
+- Text Primary: `#2F2D2F` - Main text
+- Text Error: `#B42318` - Error messages
+- Placeholder: `#B8C1CC` - Placeholder text
+
+### 4.2. Typography
+**Labels:**
+- Font Size: `13px`
+- Font Weight: `700` (bold)
+- Text Transform: `uppercase`
+- Letter Spacing: `0.6`
+- Color: `#2F4858`
+
+**Titles:**
+- Font Size: `26px`
+- Font Weight: `700` (bold)
+- Color: `#2F4858`
+
+**Subtitles:**
+- Font Size: `15px`
+- Color: `#6C7483`
+- Line Height: `22px`
+
+**Body Text:**
+- Font Size: `16px`
+- Color: `#2F2D2F`
+
+**Button Text:**
+- Font Size: `17px`
+- Font Weight: `700` (bold)
+- Letter Spacing: `0.5`
+- Color: `#ffffff`
+
+### 4.3. Spacing & Layout
+- **Padding Horizontal:** `16px` (screen), `24px` (cards)
+- **Gap between elements:** `16px`
+- **Border Radius:** 
+  - Small: `6px` (checkbox, small elements)
+  - Medium: `16px` (inputs, banners)
+  - Large: `18px` (buttons)
+  - Extra Large: `20px` (cards, hero)
+  - Circle: `999px` (badges, decorative circles)
+
+### 4.4. Shadows & Elevation
+**Card Shadow:**
+```typescript
+shadowColor: '#FF7A18',
+shadowOffset: { width: 0, height: 15 },
+shadowOpacity: 0.1,
+shadowRadius: 30,
+elevation: 8,
+```
+
+**Button Shadow:**
+```typescript
+shadowColor: '#FF7A18',
+shadowOffset: { width: 0, height: 10 },
+shadowOpacity: 0.35,
+shadowRadius: 20,
+elevation: 6,
+```
+
+**Input Shadow:**
+```typescript
+shadowColor: '#FF9F68',
+shadowOffset: { width: 0, height: 6 },
+shadowOpacity: 0.08,
+shadowRadius: 12,
+elevation: 2,
+```
+
+### 4.5. Component Patterns
+
+#### Auth Components Structure
+- **AuthScreen:** Wrapper với hero banner, card container, decorative elements
+- **AuthTextField:** Input field với label, error handling, rightAdornment support
+- **AuthPasswordField:** Password input với toggle show/hide
+- **AuthButton:** Button với loading state, variants (primary/secondary)
+- **AuthBanner:** Banner cho error/success/info messages
+
+#### Component Props Pattern
+```typescript
+// Luôn define interface rõ ràng
+interface ComponentProps {
+  required: string;
+  optional?: string;
+  variant?: 'primary' | 'secondary';
+  disabled?: boolean;
+  loading?: boolean;
+  errorMessage?: string | null;
+}
+
+// Sử dụng forwardRef cho inputs
+export const Component = forwardRef<TextInput, ComponentProps>(...)
+```
+
+#### Error Handling Pattern
+- **General errors:** Sử dụng `AuthBanner` với variant="error"
+- **Field errors:** Hiển thị ngay dưới field với color `#B42318`
+- **Clear errors:** Tự động clear khi user nhập lại
+
+### 4.6. UI Patterns
+
+#### Form Layout
+```typescript
+<AuthScreen title="Title" subtitle="Subtitle">
+  {errors.general && <AuthBanner message={errors.general} variant="error" />}
+  
+  <AuthTextField
+    label="Label"
+    value={value}
+    onChangeText={handleChange}
+    errorMessage={errors.field}
+  />
+  
+  <AuthButton
+    title="Action"
+    onPress={handleSubmit}
+    loading={isLoading}
+  />
+</AuthScreen>
+```
+
+#### Hero Section Pattern
+- Background: `#FFE4D6`
+- Badge với text "TasteCraft"
+- Title và subtitle
+- Decorative image (opacity 0.2)
+- Border radius: `20px`
+
+#### Card Pattern
+- Background: `#ffffff`
+- Border radius: `20px`
+- Padding: `24px`
+- Shadow với orange color
+- Title với accent line
+
+### 4.7. Interaction Patterns
+- **Haptic Feedback:** Sử dụng `expo-haptics` cho các interactions:
+  - `Haptics.impactAsync()` - Button press
+  - `Haptics.notificationAsync()` - Success/Error
+- **Loading States:** Sử dụng `ActivityIndicator` với màu trắng
+- **Disabled States:** Opacity `0.4`
+- **Pressed States:** Transform `translateY: 1.5`
+
+### 4.8. Accessibility
+- Sử dụng `accessibilityRole="button"` cho buttons
+- Placeholder text color: `#B8C1CC`
+- Error messages rõ ràng, màu đỏ dễ nhận biết
+- Touch targets đủ lớn (minimum 44x44)
+
+### 4.9. Best Practices
+1. **Reuse Components:** Luôn sử dụng các Auth components có sẵn thay vì tự build
+2. **Consistent Colors:** Không hardcode màu, sử dụng đúng color palette
+3. **Consistent Spacing:** Sử dụng gap `16px` giữa các elements
+4. **Error Handling:** Luôn có cả general error banner và field-specific errors
+5. **Loading States:** Luôn hiển thị loading state khi đang xử lý
+6. **Typography:** Tuân thủ font sizes và weights đã định nghĩa
+
+### 4.10. Reference Components
+- Xem các component trong `fe-app/components/auth/` để học pattern:
+  - `AuthScreen.tsx` - Layout wrapper
+  - `AuthTextField.tsx` - Input field pattern
+  - `AuthPasswordField.tsx` - Password field pattern
+  - `AuthButton.tsx` - Button pattern
+  - `AuthBanner.tsx` - Banner/message pattern
+
+## 5. EXAMPLE PROMPT
+Nếu người dùng yêu cầu: "Làm màn hình danh sách món ăn", hãy thực hiện:
+1.  Kiểm tra `src/modules/recipes`. API `GET /recipes` đã có lọc theo tên chưa? Nếu chưa -> Sửa Backend.
+2.  Tạo type `Recipe` trong FE.
+3.  Viết `recipe.service.ts`.
+4.  Viết `useRecipes` hook.
+5.  Viết `RecipeCard` component (tuân thủ Design System ở trên).
+6.  Ghép vào `app/recipes/index.tsx`.

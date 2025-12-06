@@ -1,98 +1,257 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  View,
+  FlatList,
+  StyleSheet,
+  RefreshControl,
+  Text,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { FeedHeader, RecipePostCard } from '@/components/feed';
+import { useRecipeFeed } from '@/hooks/use-recipes';
+import { useToggleFavorite } from '@/hooks/use-favorites';
+import { useAuth } from '@/contexts/AuthContext';
+import type { RecipeFeedItem } from '@/types/recipe.types';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
+  const { user, isAuthenticated } = useAuth();
+  const { toggle, isLoading: isTogglingFavorite } = useToggleFavorite();
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const {
+    feedItems,
+    pagination,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+    isEmpty,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useRecipeFeed({
+    limit: 10,
+    sortBy: 'createdAt',
+    sortOrder: 'desc',
+  });
+
+  const onRefresh = useCallback(async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await refetch();
+  }, [refetch]);
+
+  const handleLikePress = useCallback(
+    async (postId: string, currentIsLiked: boolean) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      // Kiểm tra đăng nhập
+      if (!isAuthenticated || !user) {
+        Alert.alert(
+          'Đăng nhập yêu cầu',
+          'Vui lòng đăng nhập để thêm công thức vào yêu thích',
+          [
+            { text: 'Hủy', style: 'cancel' },
+            {
+              text: 'Đăng nhập',
+              onPress: () => {
+                router.push('/auth/login');
+              },
+            },
+          ]
+        );
+        return;
+      }
+
+      try {
+        await toggle(postId, currentIsLiked);
+        // Success - optimistic update đã được xử lý trong hook
+      } catch (error: any) {
+        // Error đã được xử lý trong hook
+        console.error('Error toggling favorite:', error);
+      }
+    },
+    [isAuthenticated, user, toggle, router]
+  );
+
+  const handleSearchPress = useCallback(() => {
+    router.push('/(tabs)/explore');
+  }, [router]);
+
+  const handlePostPress = useCallback(
+    (postId: string) => {
+      router.push(`/recipe/${postId}`);
+    },
+    [router]
+  );
+
+  const renderPost = useCallback(
+    ({ item }: { item: RecipeFeedItem }) => {
+      return (
+        <RecipePostCard
+          post={item}
+          onLikePress={() => handleLikePress(item.id, item.isLiked)}
+          onCommentPress={() => {
+            // TODO: Navigate to comments
+          }}
+          onSharePress={() => {
+            // TODO: Share functionality
+          }}
+          onPostPress={() => handlePostPress(item.id)}
+        />
+      );
+    },
+    [handleLikePress, handlePostPress]
+  );
+
+  const keyExtractor = useCallback((item: RecipeFeedItem) => item.id, []);
+
+  // Loading state
+  if (isLoading && feedItems.length === 0) {
+    return (
+      <View style={styles.container}>
+        <FeedHeader onSearchPress={handleSearchPress} />
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="large" color="#FF6B00" />
+          <Text style={styles.loadingText}>Đang tải công thức...</Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Error state
+  if (isError && feedItems.length === 0) {
+    return (
+      <View style={styles.container}>
+        <FeedHeader onSearchPress={handleSearchPress} />
+        <View style={styles.centerContainer}>
+          <Text style={styles.errorEmoji}>😕</Text>
+          <Text style={styles.errorTitle}>Không thể tải dữ liệu</Text>
+          <Text style={styles.errorMessage}>
+            {error?.message || 'Đã xảy ra lỗi. Vui lòng thử lại sau.'}
+          </Text>
+          <Text style={styles.retryButton} onPress={() => refetch()}>
+            Thử lại
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Empty state
+  if (isEmpty) {
+    return (
+      <View style={styles.container}>
+        <FeedHeader onSearchPress={handleSearchPress} />
+        <View style={styles.centerContainer}>
+          <Text style={styles.emptyEmoji}>🍳</Text>
+          <Text style={styles.emptyTitle}>Chưa có công thức nào</Text>
+          <Text style={styles.emptyMessage}>
+            Hãy là người đầu tiên chia sẻ công thức nấu ăn!
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <FeedHeader onSearchPress={handleSearchPress} />
+
+      <FlatList
+        data={feedItems}
+        renderItem={renderPost}
+        keyExtractor={keyExtractor}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetching && !isLoading}
+            onRefresh={onRefresh}
+            tintColor="#FF6B00"
+          />
+        }
+        contentContainerStyle={styles.listContent}
+        ListFooterComponent={
+          isFetchingNextPage ? (
+            <View style={styles.loadingMore}>
+              <ActivityIndicator size="small" color="#999" />
+            </View>
+          ) : null
+        }
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage && !isFetching) {
+            fetchNextPage();
+          }
+        }}
+        onEndReachedThreshold={0.5}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
   },
-  stepContainer: {
-    gap: 8,
+  listContent: {
+    paddingBottom: 100,
+  },
+  centerContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 15,
+    color: '#666',
+  },
+  errorEmoji: {
+    fontSize: 48,
+    marginBottom: 16,
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#000',
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  errorMessage: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  retryButton: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FF6B00',
+  },
+  emptyEmoji: {
+    fontSize: 64,
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#000',
+    marginBottom: 8,
+  },
+  emptyMessage: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  loadingMore: {
+    paddingVertical: 20,
+    alignItems: 'center',
   },
 });

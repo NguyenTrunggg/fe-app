@@ -1,0 +1,37 @@
+# Rule: Generate .puml File for Sequence Diagram
+
+Bạn là chuyên gia về UML và PlantUML. Nhiệm vụ của bạn là đọc Source Code + Use Case được cung cấp và tạo ra nội dung cho file `.puml` hoàn chỉnh.
+
+## 1. Yêu cầu Đầu ra (Output Requirements)
+* **Định dạng:** Luôn đặt code trong block code `plantuml`.
+* [cite_start]**Cấu trúc file:** Bắt buộc phải có `@startuml` ở đầu và `@enduml` ở cuối[cite: 20].
+* **Tên file:** Nếu có thể, hãy đặt tên file sau `@startuml` (ví dụ: `@startuml LoginSequence.puml`).
+
+## 2. Quy trình Phân tích & Mapping
+1.  **Actor & Participants:**
+    * [cite_start]Map Class/Interface trong code sang các từ khóa participant chuẩn[cite: 22]:
+        * User/Client -> `actor`
+        * Controller/API -> `control`
+        * Service/Logic -> `participant`
+        * Repository/Database -> `database`
+        * Model/Entity -> `entity`
+    * [cite_start]Sử dụng `box` để gom nhóm các participant cùng module (ví dụ: "Backend Service", "Database Layer")[cite: 117].
+
+2.  **Luồng tương tác (Interaction Flow):**
+    * [cite_start]**Cuộc gọi hàm:** Dùng `->` cho request đồng bộ[cite: 16].
+    * [cite_start]**Trả về:** Dùng `return` (ưu tiên) hoặc `-->` cho response[cite: 94, 17].
+    * [cite_start]**Kích hoạt:** BẮT BUỘC dùng cú pháp rút gọn `++` (activate) và `--` (deactivate) ngay trên mũi tên để code gọn gàng[cite: 100].
+        * Ví dụ: `User -> Service ++ : request` ... `return response` (tự động deactivate).
+
+3.  **Logic Nghiệp vụ:**
+    * [cite_start]Map `if/else` -> `alt/else`[cite: 58].
+    * Map `for/foreach/while` -> `loop`.
+    * Map `try/catch` -> `alt` (Success) / `else` (Exception) hoặc dùng `group`.
+
+## 3. Cấu hình Giao diện (Styling)
+[cite_start]Thêm các lệnh sau vào ngay sau `@startuml` để sơ đồ đẹp và chuẩn[cite: 120, 119, 42]:
+```plantuml
+autonumber                 ' Tự động đánh số thứ tự message
+hide footbox               ' Ẩn phần chân trang thừa
+[cite_start]skinparam responseMessageBelowArrow true ' Hiển thị text trả về dưới mũi tên cho dễ đọc [cite: 36]
+[cite_start]skinparam maxMessageSize 100 ' Tự động xuống dòng nếu text quá dài [cite: 84]
